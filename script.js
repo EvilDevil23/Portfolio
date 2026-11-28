@@ -1,566 +1,385 @@
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// ELEMENTOS HTML
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-const titulo = document.getElementById("titulo");
-const subtitulo = document.getElementById("subtitulo");
-const canvas = document.getElementById("particles");
-const ctx = canvas.getContext("2d");
-const cards = document.querySelectorAll(".card");
+document.addEventListener("DOMContentLoaded", () => {
+    const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
 
+    // ELEMENTOS DOM
+    const titulo = document.getElementById("titulo");
+    const subtitulo = document.getElementById("subtitulo");
+    const canvas = document.getElementById("particles");
+    const ctx = canvas.getContext("2d");
 
-const fairy = document.getElementById("fairy");
-const fairyCanvas =document.getElementById("fairyCanvas");
-const fairyCtx =fairyCanvas.getContext("2d");
+    const fairy = document.getElementById("fairy");
+    const fairyCanvas = document.getElementById("fairyCanvas");
+    const fairyCtx = fairyCanvas.getContext("2d");
 
-const developerCard =document.querySelector(".developer");
-const developerPage =document.getElementById("developer-page");
-const designerCard = document.querySelector(".designer");
-const designerPage = document.getElementById("designer-page");
-const backButton =document.querySelectorAll(".back-button");
+    const initSection = document.getElementById("inicio");
+    const developerCard = document.querySelector(".card.developer");
+    const designerCard = document.querySelector(".card.designer");
+    const developerPage = document.getElementById("developer-page");
+    const designerPage = document.getElementById("designer-page");
+    const transitionScreen = document.getElementById("transition-screen");
+    const footerContact = document.getElementById("foot");
 
-const tapes =document.querySelectorAll(".vhs");
-const previewTitle =document.getElementById("preview-title");
-const previewDescription =document.getElementById("preview-description");
-const previewVideo =document.getElementById("preview-video");
-const previewScreen =document.getElementById("preview-screen");
-const tagsContainer =document.getElementById("preview-tags");
+    const mainNav = document.getElementById("main-nav");
+    const navMenus = document.querySelectorAll(".nav-links");
+    const menuToggle = mainNav.querySelector(".menu-toggle");
 
-// Botones de navegación de la página de inicio
-const goDeveloper = document.getElementById("go-developer");
-const goDesigner = document.getElementById("go-designer");
-goDeveloper.addEventListener("click", () => {
-document.querySelector(".card.developer").click();
-});
-goDesigner.addEventListener("click", () => {
-document.querySelector(".card.designer").click();
-});
+    const tapes = document.querySelectorAll(".vhs");
+    const previewTitle = document.getElementById("preview-title");
+    const previewDescription = document.getElementById("preview-description");
+    const previewVideo = document.getElementById("preview-video");
+    const previewScreen = document.getElementById("preview-screen");
+    const tagsContainer = document.getElementById("preview-tags");
 
-tagsContainer.innerHTML = "";
-const firstTape = tapes[0];
-firstTape.classList.add("active");
-if(firstTape){
-    const tags =
-    firstTape.dataset.tags.split(",");
-    tagsContainer.innerHTML = "";
-    tags.forEach(tag => {
-        const element =
-        document.createElement("span");
-        element.classList.add("tag");
-        element.textContent = tag;
-        tagsContainer.appendChild(element);
-    });
-}
+    const projectCards = document.querySelectorAll(".project-card");
+    const projectViewer = document.getElementById("project-viewer");
+    const viewerClose = document.getElementById("viewer-close");
+    const viewerTitle = document.getElementById("viewer-title");
+    const viewerDescription = document.getElementById("viewer-description");
+    const viewerVideo = document.getElementById("viewer-video");
+    const viewerTags = document.getElementById("viewer-tags");
+    const viewerLink = document.getElementById("viewer-itch");
+    const viewerImages = [
+        document.getElementById("viewer-image1"),
+        document.getElementById("viewer-image2"),
+        document.getElementById("viewer-image3")
+    ];
 
-const projectCards =document.querySelectorAll(".project-card");
-const projectViewer =document.getElementById("project-viewer");
-const viewerTitle =document.getElementById("viewer-title");
-const viewerDescription =document.getElementById("viewer-description");
-const viewerVideo =document.getElementById("viewer-video");
-const viewerTags =document.getElementById("viewer-tags");
-const viewerLink =document.getElementById("viewer-itch");
-const viewerImage1 =document.getElementById("viewer-image1");
-const viewerImage2 =document.getElementById("viewer-image2");
-const viewerImage3 =document.getElementById("viewer-image3");
-const projectWindow =document.getElementById("project-window");
-const projectContent =document.getElementById("project-window-content");
+    let transicionEnCurso = false;
 
-const mainLabels =document.getElementById("main-labels");
-const developerLabels =document.getElementById("developer-labels");
-const designerLabels =document.getElementById("designer-labels");
+    // =========================================================================
+    // 1. OPTIMIZACIÓN DE VÍDEOS (LAZY LOAD + INTERSECTION OBSERVER)
+    // =========================================================================
+    function loadAndPlayVideo(videoEl, src) {
+        if (!videoEl) return;
+        const targetSrc = src || videoEl.dataset.src;
+        if (!targetSrc) return;
 
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// VARIABLES
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-let fairyX = window.innerWidth/2;
-let fairyY = window.innerHeight/2;
-let mouseX = fairyX;
-let mouseY = fairyY;
-let lastMouseX = mouseX;
-let lastMouseY = mouseY;
-let transicionEnCurso = false;
+        if (videoEl.getAttribute("src") !== targetSrc) {
+            videoEl.src = targetSrc;
+            videoEl.load();
+        }
+        videoEl.play().catch(() => {}); // Ignora bloqueo si el navegador ahorra batería
+    }
 
-const particles = [];
-const fairyTrail = [];
+    // Reproducir vídeos de proyectos solo cuando son visibles en pantalla
+    const videoObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            const video = entry.target;
+            if (entry.isIntersecting) {
+                // En móvil se reproduce al hacer scroll; en PC al hacer hover
+                if (isTouchDevice) {
+                    loadAndPlayVideo(video);
+                }
+            } else if (!video.paused) {
+                video.pause();
+            }
+        });
+    }, { threshold: 0.35 });
 
-let mouse = {
-    x:0,
-    y:0
-};
+    document.querySelectorAll(".lazy-video").forEach(v => videoObserver.observe(v));
 
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// EVENTOS
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-cards.forEach(card => {
-    card.addEventListener("mousemove", (e) => {
-        const rect = card.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        const rotateY = (x - rect.width / 2) / 15;
-        const rotateX = -(y - rect.height / 2) / 15;
-        card.style.transform = `
-        translateY(-40px)
-        scale(1.12)
-        rotateX(${rotateX}deg)
-        rotateY(${rotateY}deg)
-        `;
-    });
-    card.addEventListener("mouseleave", () => {
-        const initialRotation =
-        window.innerWidth <= 768
-        ? (card.classList.contains("developer") ? -4 : 4)
-        : (card.classList.contains("developer") ? -8 : 8)
-        card.style.transform = `
-        translateY(0px)
-        scale(1)
-        rotate(${initialRotation}deg)
-        `;
-    });
-});
+    // =========================================================================
+    // 2. SISTEMA VHS (SOPORTE RATÓN Y TOQUE EN MÓVIL)
+    // =========================================================================
+    function renderTags(container, tagsString) {
+        container.innerHTML = "";
+        tagsString.split(",").forEach(tag => {
+            const span = document.createElement("span");
+            span.className = "tag";
+            span.textContent = tag.trim();
+            container.appendChild(span);
+        });
+    }
 
+    if (tapes.length > 0) {
+        renderTags(tagsContainer, tapes[0].dataset.tags);
+    }
 
+    function selectTape(tape) {
+        if (tape.classList.contains("active") && previewVideo.getAttribute("src")) return;
 
-window.addEventListener("mousemove",(e)=>{
-    mouse.x = e.clientX;
-    mouse.y = e.clientY;
-
-    mouseX = e.clientX;
-    mouseY = e.clientY;
-});
-
-backButton.forEach(button => {
-    button.addEventListener("click", () => {
-        location.reload();
-    });
-});
-
-developerCard.addEventListener("click",()=>{
-    if (transicionEnCurso) return;
-    transicionEnCurso = true;
-
-    developerCard.classList.add("launch");
-    setTimeout(()=>{
-        transitionScreen.classList.add("wipe");
-    },500);
-    setTimeout(()=>{
-
-        document.getElementById("selector")
-        .style.display = "none";
-        document.getElementById("intro")
-        .style.display = "none";
-        document.getElementById("foot")
-        .style.display = "none";
-        document.getElementById("main-labels")
-        .style.display = "none";
-        document.getElementById("developer-labels")
-        .style.display = "flex";
-        developerPage.classList.add("active");
-    },1100);
-});
-
-window.addEventListener("resize", resizeCanvas);
-
-tapes.forEach(tape => {
-    tape.addEventListener("mouseenter", () => {
-        tapes.forEach(t =>
-            t.classList.remove("active")
-        );
+        tapes.forEach(t => t.classList.remove("active"));
         tape.classList.add("active");
-
-        previewScreen.classList.remove(
-            "screen-glow"
-        );
-        void previewScreen.offsetWidth;
-        previewScreen.classList.add(
-            "screen-glow"
-        );
 
         previewTitle.textContent = tape.dataset.title;
         previewDescription.textContent = tape.dataset.description;
-        previewVideo.src = tape.dataset.video;
-        previewVideo.load();
-        previewVideo.play();
-        tagsContainer.innerHTML = "";
-        const tags =
-        tape.dataset.tags.split(",");
-        tags.forEach(tag => {
-            const element =
-            document.createElement("span");
-            element.classList.add("tag");
-            element.textContent = tag;
-            tagsContainer.appendChild(
-                element
-            );
-        });
-        previewScreen.classList.remove(
-            "screen-change"
-        );
+        if (tape.dataset.poster) previewVideo.poster = tape.dataset.poster;
+
+        loadAndPlayVideo(previewVideo, tape.dataset.video);
+        renderTags(tagsContainer, tape.dataset.tags);
+
+        previewScreen.classList.remove("screen-change");
         void previewScreen.offsetWidth;
-        previewScreen.classList.add(
-            "screen-change"
-        );
-    });
-});
-
-
-projectCards.forEach(card => {
-    const video =
-    card.querySelector("video");
-    card.addEventListener("mouseenter",()=>{
-        video.play();
-    });
-    card.addEventListener("mouseleave",()=>{
-        video.pause();
-        video.currentTime = 0;
-    });
-});
-projectCards.forEach(card=>{
-    card.querySelector(".project-button")
-    .addEventListener("click",()=>{
-        viewerTitle.textContent = card.dataset.title;
-        viewerDescription.textContent = card.dataset.long;
-        console.log(viewerDescription.textContent);
-        viewerVideo.src = card.dataset.video;
-        viewerLink.onclick = () => {
-            window.open(
-                card.dataset.link,
-                "_blank"
-            );
-        };
-        viewerTags.innerHTML="";
-        card.dataset.tags
-            .split(",")
-            .forEach(tag=>{
-                const span =
-                document.createElement("span");
-                span.classList.add("tag");
-                span.textContent = tag;
-                viewerTags.appendChild(span);
-            });
-        projectViewer.classList.add("active");
-        viewerVideo.src =card.dataset.video;
-        viewerImage1.src =card.dataset.image1;
-        viewerImage2.src = card.dataset.image2;
-        viewerImage3.src = card.dataset.image3;
-    });
-    viewerLink.onclick = () => {
-        window.open(card.dataset.link, "_blank");
-    };
-});
-projectViewer.addEventListener("click",(e)=>{
-    if(e.target === projectViewer){
-        projectViewer.classList.remove("active");
+        previewScreen.classList.add("screen-change");
     }
 
-    card.style.transform = "scale(.97)";
-    setTimeout(()=>{
-        card.style.transform="";
-    },150);
-
-
-
-});
-
-//lo siguiente no va, borrar si me canso
-projectWindow.addEventListener("mousemove",(e)=>{
-    const rect = projectWindow.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    projectContent.style.setProperty(
-        "--mouse-x",
-        `${x}px`
-    );
-    projectContent.style.setProperty(
-        "--mouse-y",
-        `${y}px`
-    );
-});
-const media =
-document.getElementById("viewer-media");
-projectWindow.addEventListener("mousemove",(e)=>{
-    const rect = projectWindow.getBoundingClientRect();
-    const x = (e.clientX-rect.left)/rect.width-0.5;
-    const y = (e.clientY-rect.top)/rect.height-0.5;
-    media.style.transform=
-    `
-    translate(${x*10}px,${y*10}px)
-    `;
-});
-projectWindow.addEventListener("mouseleave",()=>{
-    media.style.transform="translate(0,0)";
-});
-
-
-designerCard.addEventListener("click",()=>{
-    if (transicionEnCurso) return;
-    transicionEnCurso = true;
-    
-    designerCard.classList.add("launch");
-    setTimeout(()=>{
-        transitionScreen.classList.add("wipe");
-    },500);
-    setTimeout(()=>{
-
-        document.getElementById("selector")
-        .style.display = "none";
-        document.getElementById("intro")
-        .style.display = "none";
-        document.getElementById("foot")
-        .style.display = "none";
-        document.getElementById("main-labels")
-        .style.display = "none";
-        document.getElementById("designer-labels")
-        .style.display = "flex";
-        designerLabels.classList.add("active");
-        designerPage.classList.add("active");
-    },1100);
-});
-
-
-document.querySelectorAll(".nav").forEach(nav => {
-
-    const toggle = nav.querySelector(".menu-toggle");
-
-    if (!toggle) return;
-
-    toggle.addEventListener("click", () => {
-        const abierto = nav.classList.toggle("menu-open");
-
-        toggle.setAttribute("aria-expanded", abierto);
-        toggle.textContent = abierto ? "✕" : "☰";
+    tapes.forEach(tape => {
+        // En PC cambia al pasar el ratón; en móvil o teclado cambia al pulsar
+        if (!isTouchDevice) {
+            tape.addEventListener("mouseenter", () => selectTape(tape));
+        }
+        tape.addEventListener("click", () => selectTape(tape));
     });
 
-    // Cerrar menú al pulsar una opción
-    nav.querySelectorAll("a, button:not(.menu-toggle)").forEach(enlace => {
-        enlace.addEventListener("click", () => {
-            nav.classList.remove("menu-open");
-            toggle.setAttribute("aria-expanded", "false");
-            toggle.textContent = "☰";
+    // =========================================================================
+    // 3. TARJETAS DE PROYECTO Y MODAL
+    // =========================================================================
+    projectCards.forEach(card => {
+        const video = card.querySelector("video");
+
+        if (!isTouchDevice) {
+            card.addEventListener("mouseenter", () => loadAndPlayVideo(video));
+            card.addEventListener("mouseleave", () => {
+                video.pause();
+                video.currentTime = 0;
+            });
+        }
+
+        card.querySelector(".project-button").addEventListener("click", () => {
+            // Pausar vídeos de fondo para liberar memoria en móvil
+            document.querySelectorAll("video").forEach(v => v.pause());
+
+            viewerTitle.textContent = card.dataset.title;
+            viewerDescription.textContent = card.dataset.long;
+            viewerLink.href = card.dataset.link;
+            renderTags(viewerTags, card.dataset.tags);
+
+            viewerImages[0].src = card.dataset.image1;
+            viewerImages[1].src = card.dataset.image2;
+            viewerImages[2].src = card.dataset.image3;
+
+            projectViewer.classList.add("active");
+            loadAndPlayVideo(viewerVideo, card.dataset.video);
         });
     });
 
-});
-
-
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// FUNCIONES UI
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-function updateFairy(){
-    fairyX += (mouseX - fairyX) * 0.08;
-    fairyY += (mouseY - fairyY) * 0.08;
-    fairy.style.left = fairyX + "px";
-    fairy.style.top = fairyY + "px";
-    const moving =
-    Math.abs(mouseX - lastMouseX) > 2 ||
-    Math.abs(mouseY - lastMouseY) > 2;
-    if(moving){
-        fairyTrail.push(
-            new FairyParticle(fairyX,fairyY)
-        );
+    function closeViewer() {
+        projectViewer.classList.remove("active");
+        viewerVideo.pause();
+        viewerVideo.removeAttribute("src"); // Libera RAM del vídeo en móvil
+        viewerVideo.load();
     }
-    if(fairyTrail.length > 70){
-        fairyTrail.shift();
-    }
-    lastMouseX = mouseX;
-    lastMouseY = mouseY;
-    requestAnimationFrame(updateFairy);
 
-}
-
-function escribir(elemento, texto, velocidad){
-    let i = 0;
-    let intervalo = setInterval(()=>{
-        elemento.textContent =
-            texto.substring(0,i);
-        i++;
-        if(i > texto.length){
-            clearInterval(intervalo);
-        }
-    },velocidad);
-}
-
-function resizeCanvas(){
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-    fairyCanvas.width = window.innerWidth;
-    fairyCanvas.height = window.innerHeight;
-}
-
-function animate(){
-    ctx.clearRect(0,0,canvas.width,canvas.height);
-    fairyCtx.clearRect(
-    0,
-    0,
-    fairyCanvas.width,
-    fairyCanvas.height
-    );
-    particles.forEach(p=>{
-        p.update();
-        p.draw();
+    viewerClose.addEventListener("click", closeViewer);
+    projectViewer.addEventListener("click", (e) => {
+        if (e.target === projectViewer) closeViewer();
     });
-    fairyTrail.forEach((particle,index)=>{
-        particle.update();
-        particle.draw();
-        if(particle.life <= 0){
-            fairyTrail.splice(index,1);
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && projectViewer.classList.contains("active")) closeViewer();
+    });
+
+    // =========================================================================
+    // 4. NAVEGACIÓN ENTRE PÁGINAS (SIN RECARGAR LA WEB)
+    // =========================================================================
+    function switchNav(mode) {
+        navMenus.forEach(nav => {
+            nav.classList.toggle("hidden", nav.dataset.nav !== mode);
+        });
+    }
+
+    function openSubpage(cardEl, pageEl, mode, contactSlotId) {
+        if (transicionEnCurso) return;
+        transicionEnCurso = true;
+
+        cardEl.classList.add("launch");
+        setTimeout(() => transitionScreen.classList.add("wipe"), 450);
+
+        setTimeout(() => {
+            initSection.classList.add("hidden");
+            developerPage.classList.remove("active");
+            designerPage.classList.remove("active");
+
+            // Mueve el bloque único de contacto al final de la subpágina activa
+            document.getElementById(contactSlotId).appendChild(footerContact);
+
+            pageEl.classList.add("active");
+            switchNav(mode);
+            window.scrollTo({ top: 0, behavior: "instant" });
+
+            // Si entramos en Developer, carga el primer vídeo VHS
+            if (mode === "developer") {
+                loadAndPlayVideo(previewVideo);
+            }
+
+            transitionScreen.classList.remove("wipe");
+            cardEl.classList.remove("launch");
+            transicionEnCurso = false;
+        }, 1000);
+    }
+
+    developerCard.addEventListener("click", () => openSubpage(developerCard, developerPage, "developer", "dev-contact"));
+    designerCard.addEventListener("click", () => openSubpage(designerCard, designerPage, "designer", "des-contact"));
+
+    document.getElementById("go-developer").addEventListener("click", () => developerCard.click());
+    document.getElementById("go-designer").addEventListener("click", () => designerCard.click());
+
+    // Volver al inicio sin location.reload() (mantiene assets en caché)
+    document.querySelector(".back-button").addEventListener("click", (e) => {
+        e.preventDefault();
+        document.querySelectorAll("video").forEach(v => v.pause());
+        developerPage.classList.remove("active");
+        designerPage.classList.remove("active");
+        initSection.classList.remove("hidden");
+        document.body.insertBefore(footerContact, canvas);
+        switchNav("main");
+        window.scrollTo({ top: 0, behavior: "instant" });
+    });
+
+    // Menú hamburguesa móvil
+    menuToggle.addEventListener("click", () => {
+        const abierto = mainNav.classList.toggle("menu-open");
+        menuToggle.setAttribute("aria-expanded", abierto);
+        menuToggle.textContent = abierto ? "✕" : "☰";
+    });
+
+    mainNav.querySelectorAll("a, button:not(.menu-toggle)").forEach(item => {
+        item.addEventListener("click", () => {
+            mainNav.classList.remove("menu-open");
+            menuToggle.setAttribute("aria-expanded", "false");
+            menuToggle.textContent = "☰";
+        });
+    });
+
+    // Efecto 3D en cartas (solo escritorio)
+    if (!isTouchDevice) {
+        document.querySelectorAll(".card").forEach(card => {
+            card.addEventListener("mousemove", (e) => {
+                const rect = card.getBoundingClientRect();
+                const rotateY = (e.clientX - rect.left - rect.width / 2) / 15;
+                const rotateX = -(e.clientY - rect.top - rect.height / 2) / 15;
+                card.style.transform = `translateY(-35px) scale(1.1) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+            });
+            card.addEventListener("mouseleave", () => {
+                const rot = card.classList.contains("developer") ? -8 : 8;
+                card.style.transform = `translateY(0) scale(1) rotate(${rot}deg)`;
+            });
+        });
+    }
+
+    // =========================================================================
+    // 5. PARTÍCULAS Y EFECTO MÁQUINA DE ESCRIBIR
+    // =========================================================================
+    let fairyX = window.innerWidth / 2;
+    let fairyY = window.innerHeight / 2;
+    let mouseX = fairyX;
+    let mouseY = fairyY;
+    let lastMouseX = mouseX;
+    let lastMouseY = mouseY;
+
+    if (!isTouchDevice) {
+        window.addEventListener("mousemove", (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        }, { passive: true });
+    }
+
+    function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        if (!isTouchDevice) {
+            fairyCanvas.width = window.innerWidth;
+            fairyCanvas.height = window.innerHeight;
         }
-    });    
-    requestAnimationFrame(animate);
-}
+    }
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
 
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// CLASES
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-class Particle{
-
-    constructor(){
-
-        this.x = Math.random() * canvas.width;
-        this.y = Math.random() * canvas.height;
-        this.size = Math.random()*4 +0.5;
-        this.isStar = Math.random() < 0.35;
-        this.speedY = Math.random()*0.4 + 0.2;
-        this.opacity = Math.random();
-        this.fadeSpeed = Math.random()*0.02 + 0.005;
-        if(this.isStar){
-            this.size = this.size + 1.0;
+    class Particle {
+        constructor() {
+            this.x = Math.random() * canvas.width;
+            this.y = Math.random() * canvas.height;
+            this.size = Math.random() * 3 + 0.8;
+            this.isStar = Math.random() < 0.35;
+            this.speedY = Math.random() * 0.4 + 0.2;
+            this.opacity = Math.random();
+            this.fadeSpeed = Math.random() * 0.02 + 0.005;
+        }
+        draw() {
+            ctx.fillStyle = `rgba(180, 220, 255, ${this.opacity})`;
+            if (this.isStar) {
+                const s = this.size + 1;
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y - s);
+                ctx.lineTo(this.x + s / 4, this.y - s / 4);
+                ctx.lineTo(this.x + s, this.y);
+                ctx.lineTo(this.x + s / 4, this.y + s / 4);
+                ctx.lineTo(this.x, this.y + s);
+                ctx.lineTo(this.x - s / 4, this.y + s / 4);
+                ctx.lineTo(this.x - s, this.y);
+                ctx.lineTo(this.x - s / 4, this.y - s / 4);
+                ctx.closePath();
+                ctx.fill();
+            } else {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        update() {
+            this.y -= this.speedY;
+            if (this.y < -10) {
+                this.y = canvas.height + 10;
+                this.x = Math.random() * canvas.width;
+            }
+            this.opacity += this.fadeSpeed;
+            if (this.opacity >= 1 || this.opacity <= 0.2) this.fadeSpeed *= -1;
         }
     }
 
-    draw(){
-        ctx.shadowBlur = 12;
-        ctx.shadowColor = "#8cc8ff";
-        ctx.fillStyle = `rgba(180,220,255,${this.opacity})`;
-        if(this.isStar){
-            this.drawStar();
-        }else{
-            ctx.beginPath();
-            ctx.arc(this.x,this.y,this.size,0,Math.PI*2);
-            ctx.fill();
+    // Menos partículas en móvil para mantener 60 FPS fluidos
+    const particleCount = isTouchDevice ? 35 : 110;
+    const particles = Array.from({ length: particleCount }, () => new Particle());
+    const fairyTrail = [];
+
+    function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        particles.forEach(p => { p.update(); p.draw(); });
+
+        if (!isTouchDevice) {
+            fairyCtx.clearRect(0, 0, fairyCanvas.width, fairyCanvas.height);
+            fairyX += (mouseX - fairyX) * 0.08;
+            fairyY += (mouseY - fairyY) * 0.08;
+            fairy.style.left = `${fairyX}px`;
+            fairy.style.top = `${fairyY}px`;
+
+            if (Math.abs(mouseX - lastMouseX) > 2 || Math.abs(mouseY - lastMouseY) > 2) {
+                fairyTrail.push({
+                    x: fairyX, y: fairyY, size: Math.random() * 4 + 2,
+                    life: 1, vx: (Math.random() - 0.5) * 2, vy: -Math.random() * 1.5
+                });
+            }
+            lastMouseX = mouseX;
+            lastMouseY = mouseY;
+
+            for (let i = fairyTrail.length - 1; i >= 0; i--) {
+                const pt = fairyTrail[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.life -= 0.025;
+                if (pt.life <= 0) {
+                    fairyTrail.splice(i, 1);
+                } else {
+                    fairyCtx.fillStyle = `rgba(200, 230, 255, ${pt.life})`;
+                    fairyCtx.beginPath();
+                    fairyCtx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                    fairyCtx.fill();
+                }
+            }
         }
+        requestAnimationFrame(animate);
+    }
+    animate();
 
-        ctx.shadowBlur = 0;
+    function escribir(elemento, texto, velocidad) {
+        let i = 0;
+        const intervalo = setInterval(() => {
+            elemento.textContent = texto.substring(0, i);
+            i++;
+            if (i > texto.length) clearInterval(intervalo);
+        }, velocidad);
     }
 
-    drawStar(){
-
-        ctx.beginPath();
-        ctx.moveTo(this.x, this.y-this.size);
-        ctx.lineTo(this.x+this.size/4,this.y-this.size/4);
-        ctx.lineTo(this.x+this.size,this.y);
-        ctx.lineTo(this.x+this.size/4,this.y+this.size/4);
-        ctx.lineTo(this.x,this.y+this.size);
-        ctx.lineTo(this.x-this.size/4,this.y+this.size/4);
-        ctx.lineTo(this.x-this.size,this.y);
-        ctx.lineTo(this.x-this.size/4,this.y-this.size/4);
-        ctx.closePath();
-        ctx.fill();
-    }
-
-    update(){
-        this.y -= this.speedY;
-        if(this.y < -10){
-            this.y = canvas.height + 10;
-            this.x = Math.random()*canvas.width;
-        }
-
-        this.opacity += this.fadeSpeed;
-        if(this.opacity >= 1 || this.opacity <= 0.2){
-            this.fadeSpeed *= -1;
-        }
-        let dx = this.x - mouse.x;
-        let dy = this.y - mouse.y;
-        let distance = Math.sqrt(dx*dx + dy*dy);
-
-        if(distance < 80){
-            this.x += dx * 0.01;
-            this.y += dy * 0.01;
-        }
-    }
-}
-
-class FairyParticle{
-
-    constructor(x,y){
-
-        this.x = x;
-        this.y = y;
-
-        this.size = Math.random()*4 + 2;
-        this.star = Math.random() < 0.65;
-        this.life = 1;
-
-        this.speedX = (Math.random()-0.5)*2;
-
-        this.speedY = -Math.random()*1.5;
-        if(this.star){
-            this.size = this.size + 1.0;
-        }
-    }
-
-    draw(){
-
-
-        fairyCtx.fillStyle = `rgba(200,230,255,${this.life})`;
-
-        if(this.star){
-            this.drawStar();
-        }else{
-            fairyCtx.beginPath();
-            fairyCtx.arc(this.x,this.y,this.size,0,Math.PI*2);
-            fairyCtx.fill();
-        }
-    }
-    drawStar(){
-        fairyCtx.beginPath();
-        fairyCtx.moveTo(this.x, this.y-this.size);
-        fairyCtx.lineTo(this.x+this.size/4,this.y-this.size/4);
-        fairyCtx.lineTo(this.x+this.size,this.y);
-        fairyCtx.lineTo(this.x+this.size/4,this.y+this.size/4);
-        fairyCtx.lineTo(this.x,this.y+this.size);
-        fairyCtx.lineTo(this.x-this.size/4,this.y+this.size/4);
-        fairyCtx.lineTo(this.x-this.size,this.y);
-        fairyCtx.lineTo(this.x-this.size/4,this.y-this.size/4);
-        fairyCtx.closePath();
-        fairyCtx.fill();
-    }
-
-    update(){
-        this.x += this.speedX;
-        this.y += this.speedY;
-        this.life -= 0.02;
-    }
-}
-
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// INICIALIZACIÓN
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-const textoTitulo =
-window.innerWidth <= 600
-? "Hi, I'm\nMiguel"
-: "Hi, I'm Miguel";
-
-escribir(titulo, textoTitulo, 100);
-
-setTimeout(() => {
-
-    escribir(subtitulo, "Game Developer & Designer", 50);
-
-}, 2200);
-
-resizeCanvas();
-
-for(let i=0;i<150;i++){
-    particles.push(new Particle());
-}
-document.getElementById("developer-labels").style.display = "none";
-document.getElementById("designer-labels").style.display = "none";
-
-animate();
-updateFairy();
-
-openPage(developerCard, developerPage);
-openPage(designerCard, designerPage);
-openPage(gameDesignerCard, gameDesignerPage);
-
+    const textoTitulo = window.innerWidth <= 600 ? "Hi, I'm\nMiguel" : "Hi, I'm Miguel";
+    escribir(titulo, textoTitulo, 85);
+    setTimeout(() => escribir(subtitulo, "Game Developer & Designer", 45), 1600);
+});
