@@ -36,6 +36,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const viewerTitle = document.getElementById("viewer-title");
     const viewerDescription = document.getElementById("viewer-description");
     const viewerVideo = document.getElementById("viewer-video");
+    const viewerGallery = document.getElementById("viewer-gallery");
+    const viewerCode = document.getElementById("viewer-code");
     const viewerTags = document.getElementById("viewer-tags");
     const viewerLink = document.getElementById("viewer-itch");
     const viewerImages = [
@@ -58,16 +60,16 @@ document.addEventListener("DOMContentLoaded", () => {
             videoEl.src = targetSrc;
             videoEl.load();
         }
-        videoEl.play().catch(() => {}); // Ignora bloqueo si el navegador ahorra batería
+        videoEl.play().catch(() => {});
     }
 
-    // Reproducir vídeos de proyectos solo cuando son visibles en pantalla
     const videoObserver = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
             const video = entry.target;
+            const isFlagship = video.closest("#steam-flagship") !== null;
+
             if (entry.isIntersecting) {
-                // En móvil se reproduce al hacer scroll; en PC al hacer hover
-                if (isTouchDevice) {
+                if (isTouchDevice || isFlagship) {
                     loadAndPlayVideo(video);
                 }
             } else if (!video.paused) {
@@ -96,6 +98,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function selectTape(tape) {
+        if (hasDragged) {
+            hasDragged = false;
+            return; // Evita activar una cinta al soltar el arrastre del ratón
+        }
+        if (tape.classList.contains("active") && previewVideo.getAttribute("src")) return;
+
+
         if (tape.classList.contains("active") && previewVideo.getAttribute("src")) return;
 
         tapes.forEach(t => t.classList.remove("active"));
@@ -111,10 +120,14 @@ document.addEventListener("DOMContentLoaded", () => {
         previewScreen.classList.remove("screen-change");
         void previewScreen.offsetWidth;
         previewScreen.classList.add("screen-change");
+
+        // Centra la cinta seleccionada en vista móvil/tablet
+        if (window.innerWidth <= 900) {
+            tape.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+        }
     }
 
     tapes.forEach(tape => {
-        // En PC cambia al pasar el ratón; en móvil o teclado cambia al pulsar
         if (!isTouchDevice) {
             tape.addEventListener("mouseenter", () => selectTape(tape));
         }
@@ -122,12 +135,12 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // =========================================================================
-    // 3. TARJETAS DE PROYECTO Y MODAL
+    // 3. TARJETAS DE PROYECTO Y MODAL (JUEGOS Y CÓDIGO EN GITHUB)
     // =========================================================================
     projectCards.forEach(card => {
         const video = card.querySelector("video");
 
-        if (!isTouchDevice) {
+        if (!isTouchDevice && video) {
             card.addEventListener("mouseenter", () => loadAndPlayVideo(video));
             card.addEventListener("mouseleave", () => {
                 video.pause();
@@ -136,27 +149,39 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         card.querySelector(".project-button").addEventListener("click", () => {
-            // Pausar vídeos de fondo para liberar memoria en móvil
             document.querySelectorAll("video").forEach(v => v.pause());
+
+            const isCodeProject = card.dataset.type === "code";
 
             viewerTitle.textContent = card.dataset.title;
             viewerDescription.textContent = card.dataset.long;
             viewerLink.href = card.dataset.link;
+            viewerLink.textContent = card.dataset.linkLabel || (isCodeProject ? "Ver en GitHub" : "Play on itch.io");
             renderTags(viewerTags, card.dataset.tags);
 
-            viewerImages[0].src = card.dataset.image1;
-            viewerImages[1].src = card.dataset.image2;
-            viewerImages[2].src = card.dataset.image3;
+            if (isCodeProject) {
+                viewerVideo.classList.add("hidden");
+                viewerGallery.classList.add("hidden");
+                viewerCode.classList.remove("hidden");
+                viewerCode.querySelector("code").textContent = card.dataset.snippet || "";
+            } else {
+                viewerCode.classList.add("hidden");
+                viewerVideo.classList.remove("hidden");
+                viewerGallery.classList.remove("hidden");
+                viewerImages[0].src = card.dataset.image1;
+                viewerImages[1].src = card.dataset.image2;
+                viewerImages[2].src = card.dataset.image3;
+                loadAndPlayVideo(viewerVideo, card.dataset.video);
+            }
 
             projectViewer.classList.add("active");
-            loadAndPlayVideo(viewerVideo, card.dataset.video);
         });
     });
 
     function closeViewer() {
         projectViewer.classList.remove("active");
         viewerVideo.pause();
-        viewerVideo.removeAttribute("src"); // Libera RAM del vídeo en móvil
+        viewerVideo.removeAttribute("src");
         viewerVideo.load();
     }
 
@@ -169,7 +194,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // =========================================================================
-    // 4. NAVEGACIÓN ENTRE PÁGINAS (SIN RECARGAR LA WEB)
+    // 4. NAVEGACIÓN ENTRE PÁGINAS
     // =========================================================================
     function switchNav(mode) {
         navMenus.forEach(nav => {
@@ -189,14 +214,12 @@ document.addEventListener("DOMContentLoaded", () => {
             developerPage.classList.remove("active");
             designerPage.classList.remove("active");
 
-            // Mueve el bloque único de contacto al final de la subpágina activa
             document.getElementById(contactSlotId).appendChild(footerContact);
 
             pageEl.classList.add("active");
             switchNav(mode);
             window.scrollTo({ top: 0, behavior: "instant" });
 
-            // Si entramos en Developer, carga el primer vídeo VHS
             if (mode === "developer") {
                 loadAndPlayVideo(previewVideo);
             }
@@ -213,7 +236,6 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("go-developer").addEventListener("click", () => developerCard.click());
     document.getElementById("go-designer").addEventListener("click", () => designerCard.click());
 
-    // Volver al inicio sin location.reload() (mantiene assets en caché)
     document.querySelector(".back-button").addEventListener("click", (e) => {
         e.preventDefault();
         document.querySelectorAll("video").forEach(v => v.pause());
@@ -225,7 +247,6 @@ document.addEventListener("DOMContentLoaded", () => {
         window.scrollTo({ top: 0, behavior: "instant" });
     });
 
-    // Menú hamburguesa móvil
     menuToggle.addEventListener("click", () => {
         const abierto = mainNav.classList.toggle("menu-open");
         menuToggle.setAttribute("aria-expanded", abierto);
@@ -240,7 +261,6 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     });
 
-    // Efecto 3D en cartas (solo escritorio)
     if (!isTouchDevice) {
         document.querySelectorAll(".card").forEach(card => {
             card.addEventListener("mousemove", (e) => {
@@ -326,7 +346,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Menos partículas en móvil para mantener 60 FPS fluidos
     const particleCount = isTouchDevice ? 35 : 110;
     const particles = Array.from({ length: particleCount }, () => new Particle());
     const fairyTrail = [];
@@ -383,3 +402,48 @@ document.addEventListener("DOMContentLoaded", () => {
     escribir(titulo, textoTitulo, 85);
     setTimeout(() => escribir(subtitulo, "Game Developer & Designer", 45), 1600);
 });
+
+
+// =========================================================================
+    // DESLIZAMIENTO CON RATÓN Y CENTRADO AUTOMÁTICO DEL CARRUSEL VHS
+    // =========================================================================
+    const vhsShelf = document.getElementById("vhs-shelf");
+    let isDown = false;
+    let startX = 0;
+    let scrollLeft = 0;
+    let hasDragged = false;
+
+    if (vhsShelf) {
+        // 1. Arrastrar con el ratón (click & drag)
+        vhsShelf.addEventListener("mousedown", (e) => {
+            if (window.innerWidth > 900) return;
+            isDown = true;
+            hasDragged = false;
+            vhsShelf.classList.add("dragging");
+            startX = e.pageX - vhsShelf.offsetLeft;
+            scrollLeft = vhsShelf.scrollLeft;
+        });
+
+        window.addEventListener("mouseup", () => {
+            if (!isDown) return;
+            isDown = false;
+            vhsShelf.classList.remove("dragging");
+        });
+
+        vhsShelf.addEventListener("mousemove", (e) => {
+            if (!isDown) return;
+            e.preventDefault();
+            const x = e.pageX - vhsShelf.offsetLeft;
+            const walk = (x - startX) * 1.5;
+            if (Math.abs(walk) > 5) hasDragged = true;
+            vhsShelf.scrollLeft = scrollLeft - walk;
+        });
+
+        // 2. Mover horizontalmente con la rueda del ratón
+        vhsShelf.addEventListener("wheel", (e) => {
+            if (window.innerWidth <= 900 && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                e.preventDefault();
+                vhsShelf.scrollLeft += e.deltaY;
+            }
+        }, { passive: false });
+    }
