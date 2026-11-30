@@ -305,7 +305,7 @@ body {
 .flagship-info h2 {
     font-size: clamp(2rem, 4vw, 2.8rem);
     margin: 8px 0 14px;
-    background: linear-gradient(90deg, #ffffff, #8cc8ff, #ffb347);
+    background: linear-gradient(90deg, #ffffff, #000000, #ffffff);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -445,7 +445,7 @@ body {
 .flagship-kicker {
     font-size: 12px;
     letter-spacing: 2px;
-    color: var(--cian);
+    color: var(--white);
     font-weight: bold;
     display: inline-block;
     transition: letter-spacing 0.35s ease;
@@ -458,7 +458,7 @@ body {
 .flagship-info h2 {
     font-size: clamp(2rem, 4vw, 2.8rem);
     margin: 8px 0 14px;
-    background: linear-gradient(90deg, #ffffff, #8cc8ff, #ffb347);
+    background: linear-gradient(90deg, #ffffff, #565656, #ffffff);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
