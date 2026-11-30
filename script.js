@@ -447,3 +447,37 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }, { passive: false });
     }
+
+
+    // =========================================================================
+    // VISOR DE GALERÍA DESIGNER (LIGHTBOX)
+    // =========================================================================
+    const artViewer = document.getElementById("art-viewer");
+    const artViewerImg = document.getElementById("art-viewer-img");
+    const artClose = document.getElementById("art-close");
+
+    document.querySelectorAll(".bento-item img").forEach(img => {
+        img.addEventListener("click", () => {
+            artViewerImg.src = img.src;
+            artViewerImg.alt = img.alt;
+            artViewer.classList.add("active");
+        });
+    });
+
+    function closeArtViewer() {
+        artViewer.classList.remove("active");
+    }
+
+    if (artClose && artViewer) {
+        artClose.addEventListener("click", closeArtViewer);
+        artViewer.addEventListener("click", (e) => {
+            if (e.target === artViewer) closeArtViewer();
+        });
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" && artViewer.classList.contains("active")) {
+                closeArtViewer();
+            }
+        });
+    }
+
+    
